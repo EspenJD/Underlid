@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Tests and app bundle
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Swift version
+        run: swift --version
+      - name: Tests
+        run: swift test
+      - name: Universal app bundle
+        run: scripts/build-app.sh
+      - name: Check the bundle
+        run: |
+          codesign --verify --strict dist/Underlid.app
+          lipo -archs dist/Underlid.app/Contents/MacOS/Underlid
+          plutil -p dist/Underlid.app/Contents/Info.plist
+
+  lint:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh

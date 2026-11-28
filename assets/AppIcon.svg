@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5546B8"/>
+      <stop offset="0.55" stop-color="#26246A"/>
+      <stop offset="1" stop-color="#0E1230"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="512" cy="560" r="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB46A" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#FFB46A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rimLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      <stop offset="0.25" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E4D3BE"/>
+      <stop offset="0.35" stop-color="#FFF9F0"/>
+      <stop offset="1" stop-color="#D9C4AB"/>
+    </linearGradient>
+    <linearGradient id="coffee" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6E4528"/>
+      <stop offset="1" stop-color="#3A2313"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4F6FB"/>
+      <stop offset="1" stop-color="#AEB6C6"/>
+    </linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C9CFDB"/>
+      <stop offset="1" stop-color="#7E879A"/>
+    </linearGradient>
+    <linearGradient id="steam" x1="0" y1="440" x2="0" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="728" cy="268" r="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD983" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FFD983" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFEDB8"/>
+      <stop offset="1" stop-color="#FFC24D"/>
+    </linearGradient>
+    <mask id="crescent">
+      <circle cx="728" cy="268" r="66" fill="#fff"/>
+      <circle cx="758" cy="244" r="58" fill="#000"/>
+    </mask>
+    <radialGradient id="led" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#B9FFE2"/>
+      <stop offset="1" stop-color="#3FD6A0"/>
+    </radialGradient>
+    <filter id="tileShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#05061A" flood-opacity="0.45"/>
+    </filter>
+    <filter id="ledGlow" x="-200%" y="-400%" width="500%" height="900%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <clipPath id="tileClip">
+      <rect x="100" y="100" width="824" height="824" rx="185"/>
+    </clipPath>
+  </defs>
+
+  <!-- Tile -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)" filter="url(#tileShadow)"/>
+  <g clip-path="url(#tileClip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#glow)"/>
+    <g transform="translate(512 528) scale(1.07) translate(-512 -480)">
+
+    <!-- Stars -->
+    <g fill="#FFFFFF">
+      <circle cx="262" cy="248" r="5" opacity="0.85"/>
+      <circle cx="340" cy="186" r="3" opacity="0.6"/>
+      <circle cx="214" cy="372" r="3.5" opacity="0.55"/>
+      <circle cx="604" cy="176" r="4" opacity="0.7"/>
+      <circle cx="840" cy="402" r="3.5" opacity="0.6"/>
+      <circle cx="808" cy="170" r="3" opacity="0.5"/>
+      <circle cx="398" cy="300" r="2.5" opacity="0.45"/>
+      <circle cx="176" cy="520" r="2.5" opacity="0.4"/>
+      <circle cx="858" cy="560" r="2.5" opacity="0.4"/>
+    </g>
+
+    <!-- Moon -->
+    <circle cx="728" cy="268" r="150" fill="url(#moonGlow)"/>
+    <rect x="600" y="140" width="260" height="260" fill="url(#moon)" mask="url(#crescent)"/>
+
+    <!-- Closed laptop: base, then lid -->
+    <g filter="url(#soft)">
+      <rect x="206" y="712" width="612" height="34" rx="17" fill="url(#base)"/>
+      <rect x="226" y="688" width="572" height="30" rx="14" fill="url(#lid)"/>
+    </g>
+    <rect x="452" y="712" width="120" height="7" rx="3.5" fill="#7A8296" opacity="0.6"/>
+    <!-- Still-running light -->
+    <rect x="490" y="729" width="44" height="8" rx="4" fill="#3FD6A0" filter="url(#ledGlow)" opacity="0.9"/>
+    <rect x="494" y="730" width="36" height="6" rx="3" fill="url(#led)"/>
+
+    <!-- Cup shadow on the lid -->
+    <ellipse cx="500" cy="690" rx="140" ry="9" fill="#0A0B24" opacity="0.30"/>
+
+    <!-- Handle -->
+    <path d="M 640 520 C 742 508, 748 650, 628 640" fill="none" stroke="#D8C3A9" stroke-width="34" stroke-linecap="round"/>
+    <path d="M 640 520 C 742 508, 748 650, 628 640" fill="none" stroke="#F6EBDD" stroke-width="16" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Cup body -->
+    <path d="M 352 470 L 648 470 L 622 650 Q 616 688 578 688 L 422 688 Q 384 688 378 650 Z" fill="url(#cup)"/>
+    <!-- Rim and coffee -->
+    <ellipse cx="500" cy="470" rx="148" ry="30" fill="#FFFDF8"/>
+    <ellipse cx="500" cy="474" rx="130" ry="22" fill="url(#coffee)"/>
+    <path d="M 410 470 Q 500 458 590 470" fill="none" stroke="#9A6A42" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Steam -->
+    <g fill="none" stroke="url(#steam)" stroke-width="24" stroke-linecap="round">
+      <path d="M 458 436 C 420 396, 500 360, 462 318 S 488 254, 470 220"/>
+      <path d="M 546 436 C 508 392, 588 354, 548 308 S 576 246, 558 206"/>
+    </g>
+    </g>
+
+    <!-- Top edge light -->
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="none" stroke="url(#rimLight)" stroke-width="4"/>
+  </g>
+</svg>
