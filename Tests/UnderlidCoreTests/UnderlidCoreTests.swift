@@ -168,9 +168,9 @@ func run(_ path: String, _ arguments: [String]) throws -> (status: Int32, output
 }
 
 @Suite struct SudoListingTests {
-    /// `sudo -n -l` on the author's Mac: admin user with the Underlid rule, wrapped at 80 columns.
+    /// `sudo -n -l` on a Mac: admin user with the Underlid rule, wrapped at 80 columns.
     static let realListing = """
-        Matching Defaults entries for espen on macbook-pro:
+        Matching Defaults entries for alice on mac:
             env_reset, env_keep+=BLOCKSIZE, env_keep+="COLORFGBG COLORTERM",
             env_keep+=__CF_USER_TEXT_ENCODING, env_keep+="CHARSET LANG LANGUAGE LC_ALL
             LC_COLLATE LC_CTYPE", env_keep+="LC_MESSAGES LC_MONETARY LC_NUMERIC
@@ -179,7 +179,7 @@ func run(_ path: String, _ arguments: [String]) throws -> (status: Int32, output
             XAUTHORITY", env_keep+="EDITOR VISUAL", env_keep+="HOME MAIL",
             lecture_file=/etc/sudo_lecture, !log_allowed
 
-        User espen may run the following commands on macbook-pro:
+        User alice may run the following commands on mac:
             (ALL) ALL
             (root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a
                 disablesleep 1
@@ -187,7 +187,7 @@ func run(_ path: String, _ arguments: [String]) throws -> (status: Int32, output
         """
 
     static func listing(_ entries: String...) -> String {
-        "User espen may run the following commands on macbook-pro:\n"
+        "User alice may run the following commands on mac:\n"
             + entries.map { "    \($0)\n" }.joined()
     }
 
@@ -252,17 +252,17 @@ func run(_ path: String, _ arguments: [String]) throws -> (status: Int32, output
     }
 
     @Test func errorsDoNotAllow() {
-        for output in ["", "sudo: a password is required", "Sorry, user espen may not run sudo on macbook-pro."] {
+        for output in ["", "sudo: a password is required", "Sorry, user alice may not run sudo on mac."] {
             #expect(!SudoListing.allowsSwitchingWithoutPassword(output), "\(output)")
         }
     }
 
     @Test func defaultsSectionIsIgnored() {
         let listing = """
-            Runas and Command-specific defaults for espen:
+            Runas and Command-specific defaults for alice:
                 (root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
 
-            User espen may run the following commands on macbook-pro:
+            User alice may run the following commands on mac:
                 (ALL) ALL
 
             """
