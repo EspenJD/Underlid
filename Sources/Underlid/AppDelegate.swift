@@ -44,6 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// False when started with `swift run`: no bundle, so no login item.
     private var isBundled: Bool { Bundle.main.bundleIdentifier != nil }
 
+    /// Gatekeeper runs a quarantined app that was not moved from a random read-only path; a login
+    /// item would point to a path that is gone after the next login.
+    private var isTranslocated: Bool { Bundle.main.bundlePath.contains("/AppTranslocation/") }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.register(defaults: [Self.limitKey: LowBatteryGuard.defaultLimit])
         buildMenu()
@@ -225,6 +229,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func updateLoginItem() {
         loginItem.isHidden = !isBundled
         guard isBundled else { return }
+        loginItem.isEnabled = !isTranslocated
+        if isTranslocated {
+            loginItem.title = "Open at login: move Underlid to Applications, then open it again"
+            loginItem.state = .off
+            return
+        }
         switch SMAppService.mainApp.status {
         case .enabled:
             loginItem.title = "Open at login"
@@ -292,6 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleOpenAtLogin() {
         message = nil
+        guard !isTranslocated else { return }
         let service = SMAppService.mainApp
         do {
             switch service.status {
@@ -305,7 +316,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } catch {
             log.error("Open at login: \(error.localizedDescription, privacy: .public)")
-            message = "Open at login: \(error.localizedDescription)"
+            if service.status == .requiresApproval {
+                SMAppService.openSystemSettingsLoginItems()
+            } else {
+                message = "Open at login: \(error.localizedDescription)"
+            }
         }
         updateLoginItem()
         updateMenu()
