@@ -56,8 +56,8 @@ enum Power {
     static func switchWithPrompt(awake: Bool) -> SwitchOutcome {
         let command = ([PowerSettings.pmsetPath] + PowerSettings.switchArguments(awake: awake)).joined(separator: " ")
         let prompt = awake
-            ? "Underlid wants to keep this Mac awake with the lid closed."
-            : "Underlid wants to let this Mac sleep with the lid closed again."
+            ? "Underlid wants to keep this Mac awake, also with the lid closed."
+            : "Underlid wants to let this Mac sleep as usual again."
         return runAsAdministrator(command, prompt: prompt)
     }
 
