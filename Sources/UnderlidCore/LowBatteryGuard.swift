@@ -22,6 +22,11 @@ public enum LowBatteryGuard {
         return battery.percent <= limit
     }
 
+    /// A stored limit, or the default when it is not one of `choices`.
+    public static func limit(stored: Int) -> Int {
+        choices.contains(stored) ? stored : defaultLimit
+    }
+
     /// True when turning lid-closed sleep off now would trip the guard at once.
     public static func blocksTurningOn(battery: BatteryReading?, limit: Int) -> Bool {
         shouldRestoreSleep(awake: true, battery: battery, limit: limit)

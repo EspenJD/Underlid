@@ -11,24 +11,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private let log = Logger(subsystem: "io.github.espenjd.underlid", category: "app")
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private let toggleItem = NSMenuItem(title: "Stay awake with lid closed", action: #selector(AppDelegate.toggle), keyEquivalent: "")
+    private let toggleItem = NSMenuItem(title: "Stay awake, also with lid closed", action: #selector(AppDelegate.toggle), keyEquivalent: "")
     private let messageItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let guardItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let guardMenu = NSMenu()
-    private let passwordItem = NSMenuItem(title: "Allow switching without password…", action: #selector(AppDelegate.allowWithoutPassword), keyEquivalent: "")
+    private let passwordItem = NSMenuItem(title: "Install sudo rule for switching without password…", action: #selector(AppDelegate.installSudoRule), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Open at login", action: #selector(AppDelegate.toggleOpenAtLogin), keyEquivalent: "")
     private let quitItem = NSMenuItem(title: "Quit Underlid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
     private var awake: Bool?
     private var battery: BatteryReading?
     private var passwordless = false
+    /// The result of the last action or guard run; cleared by the next action.
     private var message: String?
+    private var guardFailed = false
     private var timer: Timer?
     private var powerSource: CFRunLoopSource?
 
     private var guardLimit: Int {
-        get { UserDefaults.standard.integer(forKey: Self.limitKey) }
+        get { LowBatteryGuard.limit(stored: UserDefaults.standard.integer(forKey: Self.limitKey)) }
         set { UserDefaults.standard.set(newValue, forKey: Self.limitKey) }
+    }
+
+    /// The guard can only switch through `sudo -n`, so it needs the sudo rule.
+    private var guardActive: Bool { passwordless && battery != nil && guardLimit > 0 }
+
+    /// True when switching on now would trip the guard at once.
+    private var blocked: Bool {
+        awake == false && guardActive && LowBatteryGuard.blocksTurningOn(battery: battery, limit: guardLimit)
     }
 
     /// False when started with `swift run`: no bundle, so no login item.
@@ -40,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         passwordless = Power.canSwitchWithoutPassword()
         refresh()
+        updateLoginItem()
 
         // Picks up changes made with pmset in a terminal.
         let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
@@ -105,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Probed here and after a failed `sudo -n`, not on every refresh: each probe runs sudo.
         passwordless = Power.canSwitchWithoutPassword()
         refresh()
+        updateLoginItem()
     }
 
     // MARK: - State
@@ -119,15 +131,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Turns sleep back on when the battery reaches the limit. Works only without a password:
     /// nobody is there to type one into a closed Mac.
     private func enforceGuard() {
-        guard passwordless, let battery,
-              LowBatteryGuard.shouldRestoreSleep(awake: awake == true, battery: battery, limit: guardLimit)
-        else { return }
+        guard let battery, LowBatteryGuard.shouldRestoreSleep(awake: awake == true, battery: battery, limit: guardLimit) else {
+            guardFailed = false
+            return
+        }
+        guard passwordless else { return }
         switch Power.switchWithoutPassword(awake: false) {
         case .done:
-            log.notice("Battery at \(battery.percent) %: lid-closed sleep is on again")
+            guardFailed = false
+            log.notice("Battery at \(battery.percent) %: sleep is on again")
             message = "Sleep turned back on at \(battery.percent) % battery"
         case .failed(let reason):
-            log.error("Battery at \(battery.percent) %: could not turn sleep back on: \(reason, privacy: .public)")
+            // Tried again on each refresh; logged once per low-battery episode.
+            if !guardFailed {
+                log.error("Battery at \(battery.percent) %: could not turn sleep back on: \(reason, privacy: .public)")
+            }
+            guardFailed = true
             message = "Low battery: could not turn sleep back on"
             passwordless = Power.canSwitchWithoutPassword()
         case .cancelled:
@@ -142,10 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch awake {
         case true?:
             symbol = "cup.and.saucer.fill"
-            tooltip = "Underlid: stays awake with lid closed"
+            tooltip = "Underlid: stays awake, also with lid closed"
         case false?:
             symbol = "cup.and.saucer"
-            tooltip = "Underlid: sleeps with lid closed"
+            tooltip = "Underlid: sleeps as usual"
         case nil:
             symbol = "exclamationmark.triangle"
             tooltip = "Underlid: cannot read pmset"
@@ -153,47 +172,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: tooltip)
         image?.isTemplate = true
         statusItem.button?.image = image
+        // Without the symbol the item would be invisible.
+        statusItem.button?.title = image == nil ? "Underlid" : ""
+        statusItem.length = image == nil ? NSStatusItem.variableLength : NSStatusItem.squareLength
         statusItem.button?.toolTip = tooltip
 
         toggleItem.state = awake == true ? .on : .off
-        toggleItem.isEnabled = awake != nil
+        toggleItem.isEnabled = awake != nil && !blocked
 
-        messageItem.title = message ?? ""
-        messageItem.isHidden = message == nil
+        // Live state first, so these lines never go stale.
+        let notice = if awake == nil {
+            "Cannot read the sleep setting (pmset -g)"
+        } else if blocked, let battery {
+            "Battery \(battery.percent) %: at or below the \(guardLimit) % low-battery limit"
+        } else {
+            message
+        }
+        messageItem.title = notice ?? ""
+        messageItem.isHidden = notice == nil
 
         guardItem.isHidden = battery == nil
-        guardItem.title = guardLimit == 0 ? "Low-battery sleep: Off" : "Low-battery sleep: \(guardLimit) %"
+        guardItem.isEnabled = passwordless
+        guardItem.title = if !passwordless {
+            "Low-battery sleep: needs sudo rule"
+        } else if guardLimit == 0 {
+            "Low-battery sleep: Off"
+        } else {
+            "Low-battery sleep: \(guardLimit) %"
+        }
         for item in guardMenu.items {
             item.state = item.tag == guardLimit ? .on : .off
         }
 
         passwordItem.isHidden = passwordless
 
-        loginItem.isHidden = !isBundled
-        if isBundled {
-            switch SMAppService.mainApp.status {
-            case .enabled:
-                loginItem.title = "Open at login"
-                loginItem.state = .on
-            case .requiresApproval:
-                loginItem.title = "Open at login: approve in System Settings…"
-                loginItem.state = .mixed
-            default:
-                loginItem.title = "Open at login"
-                loginItem.state = .off
-            }
+        quitItem.title = switch (awake == true, guardActive) {
+        case (true, true): "Quit Underlid (Mac stays awake, low-battery sleep stops)"
+        case (true, false): "Quit Underlid (Mac stays awake)"
+        default: "Quit Underlid"
         }
+    }
 
-        quitItem.title = awake == true ? "Quit Underlid (Mac stays awake with lid closed)" : "Quit Underlid"
+    /// Reads the login item state; called on menu open, not on every refresh.
+    private func updateLoginItem() {
+        loginItem.isHidden = !isBundled
+        guard isBundled else { return }
+        switch SMAppService.mainApp.status {
+        case .enabled:
+            loginItem.title = "Open at login"
+            loginItem.state = .on
+        case .requiresApproval:
+            loginItem.title = "Open at login: approve in System Settings…"
+            loginItem.state = .mixed
+        default:
+            loginItem.title = "Open at login"
+            loginItem.state = .off
+        }
     }
 
     // MARK: - Actions
 
     @objc private func toggle() {
+        message = nil
         guard let awake else { return }
         let target = !awake
-        if target, let battery, LowBatteryGuard.blocksTurningOn(battery: battery, limit: guardLimit) {
-            message = "Battery at \(battery.percent) %: at or below the \(guardLimit) % low-battery limit"
+        // The menu disables the item while blocked; the battery may have changed since it opened.
+        if blocked {
             updateMenu()
             return
         }
@@ -208,9 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             passwordless = Power.canSwitchWithoutPassword()
         }
         switch result.outcome {
-        case .done:
-            message = nil
-        case .cancelled:
+        case .done, .cancelled:
             break
         case .failed(let reason):
             log.error("Switch failed: \(reason, privacy: .public)")
@@ -219,26 +261,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
     }
 
-    @objc private func allowWithoutPassword() {
+    @objc private func installSudoRule() {
+        message = nil
         switch Power.installSudoRule() {
         case .done:
             passwordless = Power.canSwitchWithoutPassword()
-            message = passwordless ? nil : "Sudo rule installed, but sudo still asks for a password"
+            if !passwordless { message = "Sudo rule installed, but sudo still asks for a password" }
         case .cancelled:
             break
         case .failed(let reason):
             log.error("Sudo rule install failed: \(reason, privacy: .public)")
             message = "Sudo rule not installed: \(reason)"
         }
-        updateMenu()
+        refresh()
     }
 
     @objc private func setGuardLimit(_ sender: NSMenuItem) {
+        message = nil
         guardLimit = sender.tag
         refresh()
     }
 
     @objc private func toggleOpenAtLogin() {
+        message = nil
         let service = SMAppService.mainApp
         do {
             switch service.status {
@@ -250,11 +295,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try service.register()
                 if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
             }
-            message = nil
         } catch {
             log.error("Open at login: \(error.localizedDescription, privacy: .public)")
             message = "Open at login: \(error.localizedDescription)"
         }
+        updateLoginItem()
         updateMenu()
     }
 

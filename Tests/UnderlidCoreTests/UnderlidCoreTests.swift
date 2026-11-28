@@ -33,6 +33,28 @@ func run(_ path: String, _ arguments: [String]) throws -> (status: Int32, output
         #expect(!PowerSettings.sleepDisabled(inPmsetOutput: " SleepDisabledX 1\n"))
     }
 
+    @Test func readsRealPmsetOutput() {
+        // Based on `pmset -g` from macOS 27 with sleep disabled; a long assertion list wraps.
+        let output = """
+            System-wide power settings:
+             SleepDisabled		1
+            Currently in use:
+             standby              1
+             Sleep On Power Button 1
+             hibernatefile        /var/vm/sleepimage
+             powernap             1
+             disksleep            10
+             sleep                1 (sleep prevented by powerd, caffeinate, coreaudiod,
+                sharingd, useractivityd)
+             hibernatemode        3
+             displaysleep         20 (display sleep prevented by coreaudiod)
+             womp                 1
+
+            """
+        #expect(PowerSettings.sleepDisabled(inPmsetOutput: output))
+        #expect(!PowerSettings.sleepDisabled(inPmsetOutput: output.replacingOccurrences(of: "\t\t1", with: "\t\t0")))
+    }
+
     @Test func switchArguments() {
         #expect(PowerSettings.switchArguments(awake: true) == ["-a", "disablesleep", "1"])
         #expect(PowerSettings.switchArguments(awake: false) == ["-a", "disablesleep", "0"])
@@ -70,6 +92,24 @@ func run(_ path: String, _ arguments: [String]) throws -> (status: Int32, output
         #expect(LowBatteryGuard.percent(current: 2500, max: 5000) == 50)
         #expect(LowBatteryGuard.percent(current: 120, max: 100) == 100)
         #expect(LowBatteryGuard.percent(current: 10, max: 0) == nil)
+        #expect(LowBatteryGuard.percent(current: -1, max: 100) == nil)
+    }
+
+    @Test func blocksTurningOnAtOrBelowLimitOnBattery() {
+        #expect(LowBatteryGuard.blocksTurningOn(battery: BatteryReading(onBattery: true, percent: 10), limit: 10))
+        #expect(!LowBatteryGuard.blocksTurningOn(battery: BatteryReading(onBattery: true, percent: 11), limit: 10))
+        #expect(!LowBatteryGuard.blocksTurningOn(battery: BatteryReading(onBattery: false, percent: 3), limit: 10))
+        #expect(!LowBatteryGuard.blocksTurningOn(battery: BatteryReading(onBattery: true, percent: 3), limit: 0))
+        #expect(!LowBatteryGuard.blocksTurningOn(battery: nil, limit: 10))
+    }
+
+    @Test func storedLimitOutsideChoicesFallsBackToDefault() {
+        for limit in LowBatteryGuard.choices {
+            #expect(LowBatteryGuard.limit(stored: limit) == limit)
+        }
+        for limit in [-5, 7, 100] {
+            #expect(LowBatteryGuard.limit(stored: limit) == LowBatteryGuard.defaultLimit, "\(limit)")
+        }
     }
 }
 
