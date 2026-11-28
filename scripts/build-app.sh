@@ -3,7 +3,7 @@
 # dist/Underlid-<version>.zip with its SHA-256 file.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# shellcheck source=../version.env
+# shellcheck source-path=SCRIPTDIR/..
 source ./version.env
 
 name=Underlid
@@ -13,6 +13,7 @@ app="$dist/$name.app"
 arch_flags=(--arch arm64 --arch x86_64)
 
 swift build -c release "${arch_flags[@]}"
+# --show-bin-path only prints the path and does not build, so it must come second.
 bin_dir=$(swift build -c release "${arch_flags[@]}" --show-bin-path)
 
 rm -rf "$app"
