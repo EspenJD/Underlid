@@ -141,6 +141,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guardFailed = false
             log.notice("Battery at \(battery.percent) %: sleep is on again")
             message = "Sleep turned back on at \(battery.percent) % battery"
+            // A closed lid does not always sleep the Mac by itself once sleep is allowed again,
+            // and an idle-sleep assertion (caffeinate) would keep it awake until the battery dies.
+            if Power.lidClosed() {
+                let result = Power.sleepNow()
+                if result.status != 0 {
+                    log.error("pmset sleepnow failed: \(result.output, privacy: .public)")
+                }
+            }
         case .failed(let reason):
             // Tried again on each refresh; logged once per low-battery episode.
             if !guardFailed {

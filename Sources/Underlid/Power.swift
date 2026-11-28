@@ -1,4 +1,5 @@
 import AppKit
+import IOKit
 import IOKit.ps
 import UnderlidCore
 
@@ -77,6 +78,21 @@ enum Power {
         guard let error else { return .done }
         if error[NSAppleScript.errorNumber] as? Int == -128 { return .cancelled }
         return .failed(error[NSAppleScript.errorMessage] as? String ?? "AppleScript error")
+    }
+
+    /// True when the lid is closed: `AppleClamshellState` of IOPMrootDomain. False when it cannot
+    /// be read, as on a Mac without a lid.
+    static func lidClosed() -> Bool {
+        let rootDomain = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard rootDomain != IO_OBJECT_NULL else { return false }
+        defer { IOObjectRelease(rootDomain) }
+        let value = IORegistryEntryCreateCFProperty(rootDomain, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)
+        return value?.takeRetainedValue() as? Bool ?? false
+    }
+
+    /// Puts the Mac to sleep now. Needs no root, and works only while sleep is allowed.
+    static func sleepNow() -> CommandResult {
+        run(PowerSettings.pmsetPath, ["sleepnow"])
     }
 
     /// The internal battery, or nil on a Mac without one.
