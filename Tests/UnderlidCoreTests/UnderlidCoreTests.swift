@@ -1,5 +1,19 @@
+import Foundation
 import Testing
 @testable import UnderlidCore
+
+/// Runs a tool and returns its exit status and stdout.
+func run(_ path: String, _ arguments: [String]) throws -> (status: Int32, output: String) {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: path)
+    process.arguments = arguments
+    let pipe = Pipe()
+    process.standardOutput = pipe
+    try process.run()
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+}
 
 @Suite struct PowerSettingsTests {
     @Test func readsTabSeparatedValue() {
@@ -60,33 +74,50 @@ import Testing
 }
 
 @Suite struct SudoRuleTests {
-    @Test func acceptsNormalNames() {
-        for name in ["espen", "john.doe", "a_b-c", "user1"] {
-            #expect(SudoRule.isSafeUserName(name), "\(name)")
-        }
+    @Test func onePathPerUserWithoutDot() {
+        #expect(SudoRule.path(uid: 501) == "/private/etc/sudoers.d/underlid-501")
+        #expect(SudoRule.path(uid: 502) != SudoRule.path(uid: 501))
+        #expect(!SudoRule.path(uid: 501).split(separator: "/").last!.contains("."))
     }
 
-    @Test func rejectsUnsafeNames() {
-        for name in ["", "-x", "a b", "root,ALL", "x\nALL ALL=(ALL) ALL", "%admin", "a'b", "a\"b", "æøå"] {
-            #expect(!SudoRule.isSafeUserName(name), "\(name)")
-        }
+    @Test func ruleAllowsOnlyTheTwoCommandsForTheUid() {
+        let rules = SudoRule.fileContent(uid: 501).split(separator: "\n").filter { !$0.hasPrefix("# ") }
+        #expect(rules == ["#501 ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"])
     }
 
-    @Test func ruleAllowsOnlyTheTwoCommands() throws {
-        let content = try #require(SudoRule.fileContent(user: "espen"))
-        let rules = content.split(separator: "\n").filter { !$0.hasPrefix("#") }
-        #expect(rules == ["espen ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"])
+    @Test func visudoAcceptsTheRule() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("underlid-test-\(UUID().uuidString)")
+        try SudoRule.fileContent(uid: 501).write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let result = try run("/usr/sbin/visudo", ["-cf", file.path])
+        #expect(result.status == 0, "\(result.output)")
     }
 
-    @Test func installCommandWritesTheRuleWithVisudoCheck() throws {
-        let command = try #require(SudoRule.installCommand(user: "espen"))
-        #expect(command.contains("/usr/sbin/visudo -cqf"))
-        #expect(command.contains("install -m 0440 -o root -g wheel \"$tmp\" /private/etc/sudoers.d/underlid"))
-        #expect(SudoRule.installCommand(user: "x y") == nil)
+    @Test func installCommandIsValidShell() throws {
+        let command = SudoRule.installCommand(uid: 501)
+        #expect(command.contains("/usr/sbin/visudo -cqf \"$tmp\""))
+        #expect(command.contains("/usr/bin/install -S -m 0440 -o root -g wheel \"$tmp\" /private/etc/sudoers.d/underlid-501"))
+        let result = try run("/bin/sh", ["-n", "-c", command])
+        #expect(result.status == 0, "\(result.output)")
+    }
+
+    @Test func installCommandWritesTheFileContent() throws {
+        // printf with the quoted lines, minus the root-only steps, prints the rule file.
+        let command = SudoRule.installCommand(uid: 501)
+        let printf = try #require(command.split(separator: "\n").first { $0.hasPrefix("/usr/bin/printf") })
+        let result = try run("/bin/sh", ["-c", String(printf.prefix { $0 != ">" })])
+        #expect(result.output == SudoRule.fileContent(uid: 501))
     }
 
     @Test func appleScriptLiteralEscapes() {
         #expect(SudoRule.appleScriptLiteral(#"a "b" \c"#) == #""a \"b\" \\c""#)
+    }
+
+    @Test func appleScriptLiteralRoundTrips() throws {
+        let text = "line 1\nline 2 with \\n, \"quotes\" and \\ backslash"
+        let result = try run("/usr/bin/osascript", ["-e", "return \(SudoRule.appleScriptLiteral(text))"])
+        #expect(result.status == 0)
+        #expect(result.output.dropLast() == text[...])
     }
 }
 

@@ -62,10 +62,10 @@ enum Power {
 
     /// Installs the sudo rule through the macOS administrator prompt.
     static func installSudoRule() -> SwitchOutcome {
-        guard let command = SudoRule.installCommand(user: NSUserName()) else {
-            return .failed("User name \(NSUserName()) cannot go into a sudo rule")
-        }
-        return runAsAdministrator(command, prompt: "Underlid wants to switch lid-closed sleep without asking for a password again.")
+        runAsAdministrator(
+            SudoRule.installCommand(uid: getuid()),
+            prompt: "Underlid wants to switch lid-closed sleep without asking for a password again."
+        )
     }
 
     private static func runAsAdministrator(_ command: String, prompt: String) -> SwitchOutcome {
