@@ -69,6 +69,19 @@ enum Power {
         )
     }
 
+    /// True when this user's Underlid rule file exists. sudoers.d can be listed by every user.
+    static func sudoRuleInstalled() -> Bool {
+        FileManager.default.fileExists(atPath: SudoRule.path(uid: getuid()))
+    }
+
+    /// Removes this user's sudo rule through the macOS administrator prompt.
+    static func removeSudoRule() -> SwitchOutcome {
+        runAsAdministrator(
+            SudoRule.removeCommand(uid: getuid()),
+            prompt: "Underlid wants to remove its sudo rule, so each switch asks for a password again."
+        )
+    }
+
     private static func runAsAdministrator(_ command: String, prompt: String) -> SwitchOutcome {
         let source = "do shell script \(SudoRule.appleScriptLiteral(command)) "
             + "with prompt \(SudoRule.appleScriptLiteral(prompt)) with administrator privileges"

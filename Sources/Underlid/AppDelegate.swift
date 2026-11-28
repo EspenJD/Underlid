@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let guardItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let guardMenu = NSMenu()
     private let passwordItem = NSMenuItem(title: "Install sudo rule for switching without password…", action: #selector(AppDelegate.installSudoRule), keyEquivalent: "")
+    private let removeRuleItem = NSMenuItem(title: "Remove sudo rule (ask for password again)…", action: #selector(AppDelegate.removeSudoRule), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Open at login", action: #selector(AppDelegate.toggleOpenAtLogin), keyEquivalent: "")
     private let quitItem = NSMenuItem(title: "Quit Underlid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
@@ -88,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
 
-        for item in [toggleItem, passwordItem, loginItem] {
+        for item in [toggleItem, passwordItem, removeRuleItem, loginItem] {
             item.target = self
         }
         messageItem.isEnabled = false
@@ -109,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(guardItem)
         menu.addItem(passwordItem)
+        menu.addItem(removeRuleItem)
         menu.addItem(loginItem)
         menu.addItem(.separator())
         menu.addItem(aboutItem)
@@ -217,6 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         passwordItem.isHidden = passwordless
+        removeRuleItem.isHidden = !Power.sudoRuleInstalled()
 
         quitItem.title = switch (awake == true, guardActive) {
         case (true, true): "Quit Underlid (Mac stays awake, low-battery sleep stops)"
@@ -290,6 +293,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .failed(let reason):
             log.error("Sudo rule install failed: \(reason, privacy: .public)")
             message = "Sudo rule not installed: \(reason)"
+        }
+        refresh()
+    }
+
+    @objc private func removeSudoRule() {
+        message = nil
+        switch Power.removeSudoRule() {
+        case .done:
+            passwordless = Power.canSwitchWithoutPassword()
+            if passwordless { message = "Sudo rule removed, but another sudo rule still allows switching" }
+        case .cancelled:
+            break
+        case .failed(let reason):
+            log.error("Sudo rule removal failed: \(reason, privacy: .public)")
+            message = "Sudo rule not removed: \(reason)"
         }
         refresh()
     }

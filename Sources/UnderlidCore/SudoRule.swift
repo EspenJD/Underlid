@@ -1,5 +1,5 @@
 /// The sudo rule that lets one user switch lid-closed sleep without a password, and the root shell
-/// command that installs it.
+/// commands that install and remove it.
 ///
 /// The rule allows exactly `/usr/bin/pmset -a disablesleep 0` and `... 1`, nothing else. Each user
 /// gets an own file, and the rule names the user by uid, so no user name goes into sudoers.
@@ -34,6 +34,11 @@ public enum SudoRule {
             "/bin/mkdir -p /private/etc/sudoers.d",
             "/usr/bin/install -S -m 0440 -o root -g wheel \"$tmp\" \(path(uid: uid))",
         ].joined(separator: "\n")
+    }
+
+    /// A `/bin/sh` command, run as root, that removes this user's rule file and no other.
+    public static func removeCommand(uid: UInt32) -> String {
+        "/bin/rm -f \(path(uid: uid))"
     }
 
     /// `text` as an AppleScript string literal.

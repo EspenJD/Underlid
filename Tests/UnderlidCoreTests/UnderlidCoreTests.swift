@@ -149,6 +149,12 @@ func run(_ path: String, _ arguments: [String]) throws -> (status: Int32, output
         #expect(result.output == SudoRule.fileContent(uid: 501))
     }
 
+    @Test func removeCommandRemovesOnlyThisUsersFile() throws {
+        let command = SudoRule.removeCommand(uid: 501)
+        #expect(command == "/bin/rm -f /private/etc/sudoers.d/underlid-501")
+        #expect(try run("/bin/sh", ["-n", "-c", command]).status == 0)
+    }
+
     @Test func appleScriptLiteralEscapes() {
         #expect(SudoRule.appleScriptLiteral(#"a "b" \c"#) == #""a \"b\" \\c""#)
     }
