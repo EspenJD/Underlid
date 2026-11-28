@@ -102,7 +102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
-        if !passwordless { passwordless = Power.canSwitchWithoutPassword() }
+        // Probed here and after a failed `sudo -n`, not on every refresh: each probe runs sudo.
+        passwordless = Power.canSwitchWithoutPassword()
         refresh()
     }
 
@@ -118,9 +119,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Turns sleep back on when the battery reaches the limit. Works only without a password:
     /// nobody is there to type one into a closed Mac.
     private func enforceGuard() {
-        guard let battery, LowBatteryGuard.shouldRestoreSleep(awake: awake == true, battery: battery, limit: guardLimit) else {
-            return
-        }
+        guard passwordless, let battery,
+              LowBatteryGuard.shouldRestoreSleep(awake: awake == true, battery: battery, limit: guardLimit)
+        else { return }
         switch Power.switchWithoutPassword(awake: false) {
         case .done:
             log.notice("Battery at \(battery.percent) %: lid-closed sleep is on again")
@@ -128,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .failed(let reason):
             log.error("Battery at \(battery.percent) %: could not turn sleep back on: \(reason, privacy: .public)")
             message = "Low battery: could not turn sleep back on"
+            passwordless = Power.canSwitchWithoutPassword()
         case .cancelled:
             break
         }
@@ -196,12 +198,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
-        var outcome = Power.switchWithoutPassword(awake: target)
-        if case .failed = outcome, !Power.canSwitchWithoutPassword() {
-            passwordless = false
-            outcome = Power.switchWithPrompt(awake: target)
+        let result = Switching.perform(
+            ruleInPlace: passwordless,
+            sudo: { Power.switchWithoutPassword(awake: target) },
+            prompt: { Power.switchWithPrompt(awake: target) }
+        )
+        if let error = result.sudoError {
+            log.error("sudo -n failed, asked for the password instead: \(error, privacy: .public)")
+            passwordless = Power.canSwitchWithoutPassword()
         }
-        switch outcome {
+        switch result.outcome {
         case .done:
             message = nil
         case .cancelled:

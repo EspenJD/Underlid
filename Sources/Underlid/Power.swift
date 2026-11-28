@@ -40,16 +40,8 @@ enum Power {
 
     /// True when sudo lets this user run both switch commands without a password.
     static func canSwitchWithoutPassword() -> Bool {
-        [true, false].allSatisfy { awake in
-            let command = [PowerSettings.pmsetPath] + PowerSettings.switchArguments(awake: awake)
-            return run(sudoPath, ["-n", "-l"] + command).status == 0
-        }
-    }
-
-    enum SwitchOutcome {
-        case done
-        case cancelled
-        case failed(String)
+        let result = run(sudoPath, ["-n", "-l"])
+        return result.status == 0 && SudoListing.allowsSwitchingWithoutPassword(result.output)
     }
 
     /// Switches with `sudo -n`; never asks for a password.
